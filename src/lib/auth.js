@@ -1,3 +1,4 @@
+
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { jwt } from "better-auth/plugins";
@@ -8,31 +9,60 @@ const { db } = await connectDB();
 
 export const auth = betterAuth({
   database: mongodbAdapter(db),
-  secret: env.AUTH_SECRET,
-  baseURL: env.AUTH_URL,
+
+  secret: env.BETTER_AUTH_SECRET,
+  baseURL: env.BETTER_AUTH_URL,
+
   trustedOrigins: [env.CLIENT_URL],
-  emailAndPassword: { enabled: true, minPasswordLength: 6 },
-  ...(env.GOOGLE_CLIENT_ID && {
-    socialProviders: {
-      google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
-    },
-  }),
+
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 6,
+  },
+
+  ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? {
+        socialProviders: {
+          google: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+          },
+        },
+      }
+    : {}),
+
   user: {
-    modelName: "users", // assignment: collection name = users
+    modelName: "users",
     additionalFields: {
-      role: { type: "string", defaultValue: "student", input: true },
-      phone: { type: "string", required: false, input: true },
-      bio: { type: "string", required: false, input: true },
-      plan: { type: "string", defaultValue: "free", input: false },
+      role: {
+        type: "string",
+        defaultValue: "student",
+        input: true,
+      },
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      bio: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      plan: {
+        type: "string",
+        defaultValue: "free",
+        input: false,
+      },
     },
   },
+
   databaseHooks: {
     user: {
       create: {
         before: async (user) => ({
           data: {
             ...user,
-            // Security: nobody can self-register as admin
             role: user.role === "tutor" ? "tutor" : "student",
             plan: "free",
           },
@@ -40,5 +70,12 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [jwt({ jwt: { expirationTime: "1d" } })],
+
+  plugins: [
+    jwt({
+      jwt: {
+        expirationTime: "1d",
+      },
+    }),
+  ],
 });
