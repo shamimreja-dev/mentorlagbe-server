@@ -1,3 +1,4 @@
+
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { jwt } from "better-auth/plugins";
@@ -10,23 +11,34 @@ export const auth = betterAuth({
   database: mongodbAdapter(db),
 
   secret: env.BETTER_AUTH_SECRET,
+
+  // Render Backend URL
   baseURL: env.BETTER_AUTH_URL,
 
-  trustedOrigins: [env.CLIENT_URL],
+  // Must match Express Better Auth route
+  basePath: "/api/auth",
+
+  // Frontend allowed origins
+  trustedOrigins: [
+    env.CLIENT_URL,
+    "http://localhost:3000",
+  ],
 
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 6,
   },
 
+  // Google OAuth
   ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
     ? {
         socialProviders: {
           google: {
             clientId: env.GOOGLE_CLIENT_ID,
             clientSecret: env.GOOGLE_CLIENT_SECRET,
-            // callback goes through the client domain (same-site cookie, works on Vercel too)
-            redirectURI: `${env.CLIENT_URL}/api/auth/callback/google`,
+
+            // Google callback goes to Render Backend
+            redirectURI: `${env.BETTER_AUTH_URL}/api/auth/callback/google`,
           },
         },
       }
@@ -34,22 +46,26 @@ export const auth = betterAuth({
 
   user: {
     modelName: "users",
+
     additionalFields: {
       role: {
         type: "string",
         defaultValue: "student",
         input: true,
       },
+
       phone: {
         type: "string",
         required: false,
         input: true,
       },
+
       bio: {
         type: "string",
         required: false,
         input: true,
       },
+
       plan: {
         type: "string",
         defaultValue: "free",
