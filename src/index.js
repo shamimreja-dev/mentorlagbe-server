@@ -20,7 +20,11 @@ app.set("trust proxy", 1);
 // CLIENT_URL is already cleaned in env.js (no trailing "/")
 app.use(
   cors({
-    origin: [env.CLIENT_URL, "http://localhost:3000"],
+    origin: [
+      env.CLIENT_URL,
+      "https://mentorlagbe-client-woad.vercel.app",
+      "http://localhost:3000",
+    ].filter(Boolean),
     credentials: true,
   })
 );

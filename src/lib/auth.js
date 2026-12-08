@@ -1,4 +1,3 @@
-
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { jwt } from "better-auth/plugins";
@@ -21,8 +20,16 @@ export const auth = betterAuth({
   // Frontend allowed origins
   trustedOrigins: [
     env.CLIENT_URL,
+    "https://mentorlagbe-client-woad.vercel.app",
     "http://localhost:3000",
-  ],
+  ].filter(Boolean),
+
+  advanced: {
+    defaultCookieAttributes: {
+      sameSite: "none",
+      secure: true,
+    },
+  },
 
   emailAndPassword: {
     enabled: true,
