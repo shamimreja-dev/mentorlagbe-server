@@ -6,7 +6,9 @@ import { verifyToken } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/helpers.js";
 
 const router = Router();
-const stripe = new Stripe(env.STRIPE_SECRET_KEY);
+
+// Do not crash the whole server on startup if the key is missing
+const stripe = env.STRIPE_SECRET_KEY ? new Stripe(env.STRIPE_SECRET_KEY) : null;
 
 const PLANS = {
   tutor: { name: "Pro Tutor Plan", amount: 15 },
@@ -41,7 +43,11 @@ async function fulfill(session) {
   return doc;
 }
 
-router.post("/create-checkout-session", verifyToken, asyncHandler(async (req, res) => {
+// Clear error if Stripe is not configured
+const requireStripe = (req, res, next) =>
+  stripe ? next() : res.status(500).json({ message: "Stripe is not configured on the server" });
+
+router.post("/create-checkout-session", verifyToken, requireStripe, asyncHandler(async (req, res) => {
   const plan = PLANS[req.user.role];
   if (!plan) return res.status(403).json({ message: "Only students and tutors can buy a plan" });
   if (req.user.plan === "pro") return res.status(400).json({ message: "You are already on the Pro plan" });
@@ -61,7 +67,7 @@ router.post("/create-checkout-session", verifyToken, asyncHandler(async (req, re
 }));
 
 // Session verification (works even without webhook)
-router.get("/verify", verifyToken, asyncHandler(async (req, res) => {
+router.get("/verify", verifyToken, requireStripe, asyncHandler(async (req, res) => {
   const session = await stripe.checkout.sessions.retrieve(req.query.session_id);
   if (session.metadata?.userEmail !== req.user.email)
     return res.status(403).json({ message: "This session does not belong to you" });
@@ -72,6 +78,9 @@ router.get("/verify", verifyToken, asyncHandler(async (req, res) => {
 
 // Webhook handler (mounted with express.raw in index.js)
 export async function stripeWebhook(req, res) {
+  if (!stripe || !env.STRIPE_WEBHOOK_SECRET)
+    return res.status(500).send("Stripe webhook is not configured");
+
   let event;
   try {
     event = stripe.webhooks.constructEvent(req.body, req.headers["stripe-signature"], env.STRIPE_WEBHOOK_SECRET);

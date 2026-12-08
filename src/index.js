@@ -14,7 +14,16 @@ import uploadRoutes from "./routes/upload.js";
 
 const app = express();
 
-app.use(cors({ origin: [env.CLIENT_URL], credentials: true }));
+// Render / Vercel run behind a proxy
+app.set("trust proxy", 1);
+
+// CLIENT_URL is already cleaned in env.js (no trailing "/")
+app.use(
+  cors({
+    origin: [env.CLIENT_URL, "http://localhost:3000"],
+    credentials: true,
+  })
+);
 
 // Stripe webhook needs the RAW body → before express.json()
 app.post("/api/payments/webhook", express.raw({ type: "application/json" }), stripeWebhook);
@@ -25,6 +34,8 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(express.json());
 
 app.get("/", (req, res) => res.json({ message: "MentorLagbe API running 🚀" }));
+app.get("/health", (req, res) => res.json({ status: "ok" }));
+
 app.use("/api/tuitions", tuitionRoutes);
 app.use("/api/applications", applicationRoutes);
 app.use("/api/users", userRoutes);
@@ -38,6 +49,9 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ message: err.message || "Internal server error" });
 });
 
-if (!process.env.VERCEL) app.listen(env.PORT, () => console.log(`🚀 Server on http://localhost:${env.PORT}`));
+// Local + Render: start the server. (Skipped only on Vercel serverless.)
+if (!process.env.VERCEL) {
+  app.listen(env.PORT, "0.0.0.0", () => console.log(`🚀 Server running on port ${env.PORT}`));
+}
 
 export default app;
